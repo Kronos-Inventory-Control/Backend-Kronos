@@ -31,3 +31,10 @@ def validar_venta(cantidad_detalles: int, cliente_id: int | None) -> None:
         raise VentaInvalidaError("Una venta debe contener al menos un producto.")
     if cliente_id is None:
         raise VentaInvalidaError("Una venta debe estar asociada a un cliente.")
+
+
+def calcular_subtotal(cantidad: int, precio: Decimal | int | float | None) -> Decimal:
+    """Función CalcularSubtotal / CalcularSubtotalDetalle: cantidad × precio unitario."""
+    validar_cantidad_positiva(cantidad)
+    validar_precio_venta(precio)
+    return Decimal(str(precio)) * cantidad

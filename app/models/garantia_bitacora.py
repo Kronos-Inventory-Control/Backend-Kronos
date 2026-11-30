@@ -1,3 +1,5 @@
+"""Tabla `garantiaBitacoras`: registro de acciones sobre una garantía."""
+
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String

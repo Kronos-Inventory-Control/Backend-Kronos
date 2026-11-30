@@ -1,3 +1,5 @@
+"""Tabla `usuarios`: datos de acceso y de contacto de todas las personas del sistema."""
+
 from datetime import datetime
 
 from sqlalchemy import (

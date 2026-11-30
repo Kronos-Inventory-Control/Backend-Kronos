@@ -1,3 +1,5 @@
+"""Conexión a MySQL · crea el motor de SQLAlchemy con DATABASE_URL."""
+
 from sqlalchemy import create_engine
 
 from app.core.config import get_settings

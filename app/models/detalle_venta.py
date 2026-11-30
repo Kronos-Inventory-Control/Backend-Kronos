@@ -1,6 +1,8 @@
+"""Tabla `detalleVentas`: cada producto de un pedido de cliente, con su estado."""
+
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Integer, Numeric, String
+from sqlalchemy import CheckConstraint, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.database.base import Base
@@ -8,6 +10,10 @@ from app.infrastructure.database.base import Base
 
 class DetalleVenta(Base):
     __tablename__ = "detalleVentas"
+    __table_args__ = (
+        CheckConstraint("cantidad > 0", name="ck_detalleventas_cantidad_positiva"),
+        CheckConstraint("precioUnitario >= 0", name="ck_detalleventas_precio_no_negativo"),
+    )
 
     idDetalleVenta: Mapped[int] = mapped_column(
         Integer,

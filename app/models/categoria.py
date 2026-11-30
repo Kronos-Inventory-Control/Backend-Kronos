@@ -1,4 +1,6 @@
-from sqlalchemy import Integer, String
+"""Tabla `categorias`: agrupa los productos del inventario."""
+
+from sqlalchemy import Boolean, Integer, String, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.database.base import Base
@@ -29,4 +31,12 @@ class Categoria(Base):
         String(45),
         nullable=True,
         comment="Nombre del icono con el que se muestra la categoría en el frontend.",
+    )
+
+    activo: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=true(),
+        comment="Una categoría no se elimina: se desactiva (activo = falso).",
     )
