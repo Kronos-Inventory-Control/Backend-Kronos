@@ -1,3 +1,5 @@
+"""Base declarativa de SQLAlchemy de la que heredan todos los modelos."""
+
 from sqlalchemy.orm import DeclarativeBase
 
 

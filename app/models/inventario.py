@@ -1,6 +1,8 @@
+"""Tabla `inventarios`: productos con stock, umbral, precio, ubicación e imagen (Cloudinary)."""
+
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Integer, Numeric, String
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, Numeric, String, true
 from sqlalchemy.dialects.mysql import MEDIUMBLOB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -9,6 +11,12 @@ from app.infrastructure.database.base import Base
 
 class Inventario(Base):
     __tablename__ = "inventarios"
+    # Integridad en la base de datos (equivale al trigger «validar stock ingresado»).
+    __table_args__ = (
+        CheckConstraint("stock >= 0", name="ck_inventarios_stock_no_negativo"),
+        CheckConstraint("umbralMinimo >= 0", name="ck_inventarios_umbral_no_negativo"),
+        CheckConstraint("precioVenta >= 0", name="ck_inventarios_precio_no_negativo"),
+    )
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -84,4 +92,24 @@ class Inventario(Base):
         String(100),
         nullable=True,
         comment="Ubicación del material dentro de la bodega.",
+    )
+
+    imagenUrl: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True,
+        comment="URL segura de la imagen del producto en Cloudinary.",
+    )
+
+    imagenPublicId: Mapped[str | None] = mapped_column(
+        String(200),
+        nullable=True,
+        comment="Identificador de la imagen en Cloudinary (sirve para reemplazarla o borrarla).",
+    )
+
+    activo: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=true(),
+        comment="Un material no se elimina: se desactiva y deja de aparecer en la tienda, las alertas y los informes.",
     )

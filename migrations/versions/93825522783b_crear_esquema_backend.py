@@ -94,6 +94,7 @@ def upgrade() -> None:
     sa.Column('usuario_identificacion', sa.Integer(), autoincrement=False, nullable=False, comment='Llave foránea que conecta los atributos de la clase padre.'),
     sa.ForeignKeyConstraint(['usuario_identificacion'], ['usuarios.identificacion'], name='fk_cliente_usuario1'),
     sa.PrimaryKeyConstraint('idCliente', 'usuario_identificacion'),
+    # MySQL 8.4+ exige que una FK apunte a una clave ÚNICA (ventas.cliente_idCliente apunta a idCliente).
     sa.UniqueConstraint('idCliente', name='uq_clientes_idCliente')
     )
     op.create_table('proveedores',
@@ -102,6 +103,7 @@ def upgrade() -> None:
     sa.Column('usuario_identificacion', sa.Integer(), autoincrement=False, nullable=False, comment='Llave foránea que conecta los atributos de la clase padre.'),
     sa.ForeignKeyConstraint(['usuario_identificacion'], ['usuarios.identificacion'], name='fk_proveedor_usuario1'),
     sa.PrimaryKeyConstraint('idProveedor', 'usuario_identificacion'),
+    # MySQL 8.4+ exige que una FK apunte a una clave ÚNICA (ordenesCompra.proveedor_idProveedor apunta a idProveedor).
     sa.UniqueConstraint('idProveedor', name='uq_proveedores_idProveedor')
     )
     op.create_table('ordenesCompra',

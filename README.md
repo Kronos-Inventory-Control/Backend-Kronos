@@ -82,3 +82,12 @@ alembic upgrade head
 | POST | `/api/v1/auth/confirm-email` | (sin sesión) `{identificacion, codigo}` → aplica el cambio y avisa al correo anterior |
 
 Reglas (`app/domain/rules/usuarios.py`, E6-E8): código de 6 dígitos, vence a los 10 min, máximo 5 intentos, 60 s entre reenvíos. Solo se guarda la huella HMAC del código. Contraseña nueva: mínimo 12 caracteres.
+
+## Endpoints según la plantilla
+La lista completa (con el estado de cada uno) está en `docs/MATRIZ_ENDPOINTS.md`. Cambios principales:
+- Entradas y salidas tienen cada una su endpoint, en movimientos: `POST /movimientos/entradas` y `POST /movimientos/salidas`.
+- Materiales y proveedores no se eliminan: se activan o desactivan con `PATCH /materiales/{id}/activo` y `PATCH /proveedores/{id}/activo`.
+- El inventario del personal está en `/materiales` y las categorías en `/categorias` (archivos `inventario.py` y `categorias.py`).
+- La tienda (catálogo público, compra y «mis pedidos») está en `tienda.py`: `GET /productos`, `POST /pedidos`, `GET /historial/pedidos`.
+- Las listas aceptan `page` y `limit` (opcionales; sin ellos devuelven todo) y el total viene en la cabecera `X-Total-Count`.
+

@@ -1,3 +1,5 @@
+"""Tabla `alertas`: avisos cuando un material llega a su stock mínimo."""
+
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String

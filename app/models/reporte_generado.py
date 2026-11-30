@@ -1,3 +1,5 @@
+"""Tabla `reportesGenerados`: historial de informes generados desde el panel."""
+
 from datetime import datetime
 from decimal import Decimal
 

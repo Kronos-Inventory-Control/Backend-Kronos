@@ -1,6 +1,8 @@
+"""Tabla `garantias`: solicitudes de garantía, con bitácora y foto de evidencia (Cloudinary)."""
+
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, true
 from sqlalchemy.dialects.mysql import MEDIUMBLOB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -93,4 +95,24 @@ class Garantia(Base):
     )
     bitacora: Mapped[str | None] = mapped_column(
         Text, nullable=True, comment="Bitácora de acciones de la solicitud (JSON).",
+    )
+
+    evidenciaUrl: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True,
+        comment="URL segura de la foto de evidencia en Cloudinary.",
+    )
+
+    evidenciaPublicId: Mapped[str | None] = mapped_column(
+        String(200),
+        nullable=True,
+        comment="Identificador de la evidencia en Cloudinary (sirve para reemplazarla o borrarla).",
+    )
+
+    activo: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=true(),
+        comment="Una garantía no se elimina: se desactiva (activo = falso) y conserva su historial.",
     )

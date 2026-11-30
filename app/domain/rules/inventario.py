@@ -1,7 +1,12 @@
 """A. Inventario y materiales."""
 
+import unicodedata
+
+from decimal import Decimal
+
 from app.domain.enums.estados import EstadoStock
 from app.domain.exceptions import (
+    MaterialIncompletoError,
     CantidadInvalidaError,
     MaterialAgotadoError,
     MaterialDescontinuadoError,
@@ -75,3 +80,55 @@ def calcular_estado_stock(
 def requiere_alerta(stock: int, umbral_minimo: int) -> bool:
     """A9: se alerta cuando las existencias alcanzan (o bajan de) el mínimo."""
     return stock <= umbral_minimo
+
+
+def calcular_valor_inventario(stock: int, precio: Decimal | int | float | None) -> Decimal:
+    """Función fn_calcular_valor_total_inventario: existencias × precio del material."""
+    validar_stock_no_negativo(stock)
+    return Decimal(str(precio or 0)) * stock
+
+
+# --- A10-A12: nombres, umbral y alta de material nuevo (endpoints /inventario) ---
+ETIQUETA_ESTADO_STOCK = {
+    EstadoStock.DISPONIBLE: "estable",
+    EstadoStock.BAJO: "bajo",
+    EstadoStock.AGOTADO: "agotado",
+    EstadoStock.DESCONTINUADO: "descontinuado",
+}
+
+
+def normalizar_texto(valor) -> str:
+    """
+    A10: para comparar nombres se ignoran mayúsculas, tildes y espacios de más.
+    «Tornillo  M8» y «tornillo m8 » son el mismo material.
+    """
+    texto = unicodedata.normalize("NFKD", str(valor or ""))
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    return " ".join(texto.casefold().split())
+
+
+def etiqueta_estado_stock(stock: int, umbral_minimo: int, descontinuado: bool = False) -> str:
+    """Estado que se devuelve en GET /materiales: estable, bajo, agotado o descontinuado."""
+    return ETIQUETA_ESTADO_STOCK[calcular_estado_stock(stock, umbral_minimo, descontinuado)]
+
+
+def validar_umbral(umbral: int) -> None:
+    """A11: el umbral mínimo es un entero igual o mayor que cero (el 0 es válido: decisión por confirmar)."""
+    if isinstance(umbral, bool) or not isinstance(umbral, int) or umbral < 0:
+        raise CantidadInvalidaError("El umbral mínimo debe ser un número entero igual o mayor que cero.")
+
+
+def validar_material_nuevo(precio, ubicacion: str | None, categoria_id: int | None) -> None:
+    """A12: un material nuevo nace con precio unitario, ubicación en bodega y categoría."""
+    faltan = []
+    if precio is None:
+        faltan.append("precio unitario")
+    if not (ubicacion or "").strip():
+        faltan.append("ubicación")
+    if categoria_id is None:
+        faltan.append("categoría")
+    if faltan:
+        raise MaterialIncompletoError(
+            "Para dar de alta un material nuevo indica su " + ", ".join(faltan) + "."
+        )
+
