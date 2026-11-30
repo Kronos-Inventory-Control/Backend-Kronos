@@ -1,8 +1,8 @@
-"""crear Esquema Backend
+"""crear esquema backend
 
-Revision ID: 19343dd87781
+Revision ID: 93825522783b
 Revises: 
-Create Date: 2026-11-09 20:19:37.200759
+Create Date: 2026-11-10 19:40:59.691434
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import mysql
 
 # revision identifiers, used by Alembic.
-revision: str = '19343dd87781'
+revision: str = '93825522783b'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -93,14 +93,16 @@ def upgrade() -> None:
     sa.Column('carritoActivo', sa.Boolean(), nullable=False, comment='Campo booleano (TINYINT(1)). Funciona como bandera para indicar con un 1 o 0 si el cliente tiene un carrito de compras pendiente o activo.'),
     sa.Column('usuario_identificacion', sa.Integer(), autoincrement=False, nullable=False, comment='Llave foránea que conecta los atributos de la clase padre.'),
     sa.ForeignKeyConstraint(['usuario_identificacion'], ['usuarios.identificacion'], name='fk_cliente_usuario1'),
-    sa.PrimaryKeyConstraint('idCliente', 'usuario_identificacion')
+    sa.PrimaryKeyConstraint('idCliente', 'usuario_identificacion'),
+    sa.UniqueConstraint('idCliente', name='uq_clientes_idCliente')
     )
     op.create_table('proveedores',
     sa.Column('idProveedor', sa.Integer(), autoincrement=True, nullable=False, comment='Llave primaria. Identificador único e irrepetible para registrar y buscar cada proveedor sin duplicados.'),
     sa.Column('tipoProducto', sa.String(length=45), nullable=False, comment='Campo de texto. Almacena la categoría o el tipo de servicio que ofrece el proveedor.'),
     sa.Column('usuario_identificacion', sa.Integer(), autoincrement=False, nullable=False, comment='Llave foránea que conecta los atributos de la clase padre.'),
     sa.ForeignKeyConstraint(['usuario_identificacion'], ['usuarios.identificacion'], name='fk_proveedor_usuario1'),
-    sa.PrimaryKeyConstraint('idProveedor', 'usuario_identificacion')
+    sa.PrimaryKeyConstraint('idProveedor', 'usuario_identificacion'),
+    sa.UniqueConstraint('idProveedor', name='uq_proveedores_idProveedor')
     )
     op.create_table('ordenesCompra',
     sa.Column('idOrdenesCompra', sa.Integer(), autoincrement=False, nullable=False, comment='Identificador único de la orden de compra.'),
