@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, ForeignKey, Integer
+from sqlalchemy import Boolean, ForeignKey, Integer, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.database.base import Base
@@ -6,6 +6,7 @@ from app.infrastructure.database.base import Base
 
 class Cliente(Base):
     __tablename__ = "clientes"
+    __table_args__ = (UniqueConstraint("idCliente", name="uq_clientes_idCliente"),)
 
     idCliente: Mapped[int] = mapped_column(
         Integer,
