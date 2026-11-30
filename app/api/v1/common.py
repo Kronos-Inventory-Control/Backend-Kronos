@@ -9,19 +9,22 @@ que las pantallas no tengan que conocer los nombres de columna de MySQL.
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.domain.enums.user_role import UserRole
+from app.domain.rules.inventario import calcular_estado_stock, calcular_valor_inventario, normalizar_texto
 from app.models.categoria import Categoria
 from app.models.cliente import Cliente
+from app.models.inventario import Inventario
 from app.models.marca import Marca
 from app.models.proveedor import Proveedor
 from app.models.unidad_venta import UnidadVenta
 from app.models.usuario import Usuario
 from app.repositories.user_repository import UserRepository
+from app.services.imagenes_service import url_optimizada
 
 SIN_CATEGORIA = "Sin categoría"
 ESTADOS_ORDEN = ("pendiente", "confirmada", "rechazada")
@@ -88,6 +91,9 @@ def obtener_o_crear_categoria(db: Session, nombre: str) -> Categoria:
         categoria = Categoria(idCategoria=siguiente_id(db, Categoria.idCategoria), nombreCategoria=nombre)
         db.add(categoria)
         db.flush()
+    elif not categoria.activo:
+        categoria.activo = True  # se usó por nombre una categoría desactivada: vuelve a estar activa
+        db.flush()
     return categoria
 
 
@@ -140,3 +146,108 @@ def proveedor_de(db: Session, usuario: Usuario) -> Proveedor | None:
     return db.execute(
         select(Proveedor).where(Proveedor.usuario_identificacion == usuario.identificacion)
     ).scalars().first()
+
+
+# ---------------------------------------------------------------- paginación
+class Paginacion:
+    """
+    Paginación opcional (?page=2&limit=5).
+
+    Sin page ni limit se devuelve la lista completa (así las pantallas que
+    paginan por su cuenta siguen funcionando). Con alguno de los dos se corta
+    la lista (por defecto, página 1 y 5 registros) y se informa el total en la
+    cabecera X-Total-Count.
+    """
+
+    def __init__(
+        self,
+        page: int | None = Query(default=None, ge=1, description="Número de página; por defecto 1."),
+        limit: int | None = Query(default=None, ge=1, le=200, description="Registros por página; por defecto 5."),
+    ):
+        self.page = page
+        self.limit = limit
+
+    def aplicar(self, filas: list, response: Response) -> list:
+        response.headers["X-Total-Count"] = str(len(filas))
+        if self.page is None and self.limit is None:
+            return filas
+        limite = self.limit or 5
+        pagina = self.page or 1
+        response.headers["X-Page"] = str(pagina)
+        response.headers["X-Limit"] = str(limite)
+        return filas[(pagina - 1) * limite : pagina * limite]
+
+
+def resolver_direccion(asc: bool | None, direccion: str | None, por_defecto: bool = True) -> bool:
+    """`direccion=asc|desc` (plantilla) tiene prioridad sobre `asc=true|false` (pantallas)."""
+    if direccion is not None:
+        return direccion.strip().lower() != "desc"
+    return por_defecto if asc is None else asc
+
+
+def coincide_texto(busqueda: str | None, *campos) -> bool:
+    """Búsqueda sin mayúsculas ni tildes en cualquiera de los campos."""
+    clave = normalizar_texto(busqueda)
+    if not clave:
+        return True
+    return any(clave in normalizar_texto(c) for c in campos)
+
+
+# ------------------------------------------------------- materiales (compartido)
+# Lo usan inventario.py (stock) y movimientos.py (entradas y salidas).
+def consulta_materiales():
+    return (
+        select(Inventario, Categoria.nombreCategoria, Marca.nombreMarca, UnidadVenta.nombreUnidadMedida)
+        .join(Categoria, Categoria.idCategoria == Inventario.categoria_idCategoria)
+        .join(Marca, Marca.idMarca == Inventario.marca_idMarca)
+        .join(UnidadVenta, UnidadVenta.idUnidadVenta == Inventario.unidadMedida_idUnidadMedida)
+    )
+
+
+def material_json(p: Inventario, categoria: str | None, marca: str | None, unidad: str | None) -> dict:
+    """Ficha del material. `estado` y `valor_total` se calculan con el stock y el precio (no se guardan)."""
+    return {
+        "id": p.id,
+        "codigo": p.codigo,
+        "nombre": p.nombre,
+        "categoria": categoria,
+        "categoria_id": p.categoria_idCategoria,
+        "marca": marca,
+        "modelo": p.modelo,
+        "unidad": unidad,
+        "stock_actual": p.stock,
+        "umbral_minimo": p.umbralMinimo,
+        "ubicacion": p.ubicacion,
+        "precio": num(p.precioVenta),
+        # Funciones del esquema anterior: ObtenerEstadoInv y fn_calcular_valor_total_inventario.
+        "estado": calcular_estado_stock(p.stock, p.umbralMinimo).value,  # disponible | bajo | agotado
+        "valor_total": num(calcular_valor_inventario(p.stock, p.precioVenta)),
+        "activo": bool(p.activo),
+        "imagen_url": url_optimizada(p.imagenUrl, 800),
+        "imagen_miniatura": url_optimizada(p.imagenUrl, 320),
+    }
+
+
+def fila_material(db: Session, material_id: int) -> dict:
+    fila = db.execute(consulta_materiales().where(Inventario.id == material_id)).first()
+    if fila is None:
+        raise HTTPException(status_code=404, detail="El material no existe.")
+    return material_json(*fila)
+
+
+def buscar_material_por_nombre(db: Session, nombre: str) -> Inventario | None:
+    """A10: un material existente se reconoce ignorando mayúsculas, tildes y espacios."""
+    clave = normalizar_texto(nombre)
+    for material in db.execute(select(Inventario)).scalars().all():
+        if normalizar_texto(material.nombre) == clave:
+            return material
+    return None
+
+
+def exigir_material_activo(material: Inventario) -> None:
+    """Un material desactivado no recibe entradas, salidas ni ventas hasta que se vuelva a activar."""
+    if not material.activo:
+        raise HTTPException(
+            status_code=409,
+            detail=f"El material «{material.nombre}» está desactivado. Actívalo para operar con él.",
+        )

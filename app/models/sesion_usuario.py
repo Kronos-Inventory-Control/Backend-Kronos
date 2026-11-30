@@ -1,3 +1,5 @@
+"""Tabla `sesionesUsuario`: sesiones abiertas, para cerrarlas o revocarlas."""
+
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, func, text

@@ -1,3 +1,5 @@
+"""Configuración · lee las variables del archivo .env (base de datos, JWT, CORS, correo y Cloudinary)."""
+
 from functools import lru_cache
 
 from pydantic import Field
@@ -37,6 +39,11 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
     smtp_from_name: str = "Kronos Inventory"
+
+    # Imágenes en Cloudinary (productos y evidencias de garantía).
+    # Formato que entrega el panel de Cloudinary: cloudinary://API_KEY:API_SECRET@CLOUD_NAME
+    cloudinary_url: str = ""
+    imagen_max_mb: int = 5  # tamaño máximo por imagen
 
     model_config = SettingsConfigDict(
         env_file=".env",

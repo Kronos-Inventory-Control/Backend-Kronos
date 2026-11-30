@@ -1,3 +1,5 @@
+"""Tabla `clientes`: ficha de cliente ligada a su usuario."""
+
 from sqlalchemy import Boolean, ForeignKey, Integer, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -6,6 +8,7 @@ from app.infrastructure.database.base import Base
 
 class Cliente(Base):
     __tablename__ = "clientes"
+    # idCliente debe ser único por sí solo: otra tabla lo referencia como FK (exigido por MySQL 8.4+).
     __table_args__ = (UniqueConstraint("idCliente", name="uq_clientes_idCliente"),)
 
     idCliente: Mapped[int] = mapped_column(

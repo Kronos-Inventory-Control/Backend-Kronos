@@ -1,3 +1,5 @@
+"""Sesión de base de datos · dependencia `get_db` que abre y cierra una sesión por petición."""
+
 from collections.abc import Generator
 
 from sqlalchemy.orm import Session, sessionmaker
