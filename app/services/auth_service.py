@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import jwt
+from pwdlib.exceptions import UnknownHashError
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -48,7 +49,17 @@ def authenticate_user(
 
     # 2. Comprobar credenciales.
     # El mismo mensaje evita revelar si el correo existe.
-    if user is None or not verify_password(password, user.contrasena):
+    if user is None:
+        raise AuthenticationError("Correo electrónico o contraseña incorrectos.")
+
+    try:
+        password_ok = verify_password(password, user.contrasena)
+    except UnknownHashError:
+        # La contraseña guardada en MySQL no es un hash Argon2 válido
+        # (p. ej. se insertó en texto plano a mano). Se trata como credenciales inválidas.
+        password_ok = False
+
+    if not password_ok:
         raise AuthenticationError("Correo electrónico o contraseña incorrectos.")
 
     # 3. Comprobar que el usuario esté activo.
