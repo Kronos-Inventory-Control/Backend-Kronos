@@ -1,3 +1,5 @@
+"""Tabla `garantiaBitacoras`: registro de acciones sobre una garantía."""
+
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String
@@ -12,7 +14,7 @@ class GarantiaBitacora(Base):
     idBitacoras: Mapped[int] = mapped_column(
         Integer,
         primary_key=True,
-        autoincrement=True,
+        autoincrement=False,
         comment="Identificador único de cada registro de seguimiento de una garantía.",
     )
 

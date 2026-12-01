@@ -1,7 +1,9 @@
+"""Tabla `ordenesCompra`: órdenes del jefe a un proveedor."""
+
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.database.base import Base
@@ -9,6 +11,10 @@ from app.infrastructure.database.base import Base
 
 class OrdenCompra(Base):
     __tablename__ = "ordenesCompra"
+    __table_args__ = (
+        CheckConstraint("cantidad > 0", name="ck_ordenescompra_cantidad_positiva"),
+        CheckConstraint("precioUnitario >= 0", name="ck_ordenescompra_precio_no_negativo"),
+    )
 
     idOrdenesCompra: Mapped[int] = mapped_column(
         Integer,
@@ -59,4 +65,10 @@ class OrdenCompra(Base):
         ForeignKey("inventarios.id", name="fk_ordenesCompra_inventario1"),
         nullable=False,
         comment="Clave foránea que identifica el producto del inventario incluido en la orden de compra.",
+    )
+
+    observacion: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+        comment="Observación del proveedor o del jefe al confirmar o rechazar la orden.",
     )
