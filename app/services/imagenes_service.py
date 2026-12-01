@@ -71,7 +71,7 @@ def subir_imagen(contenido: bytes, carpeta: str) -> tuple[str, str]:
         )
     except CloudinaryError as error:
         logger.warning("Cloudinary rechazó la subida: %s", error)
-        raise ImagenInvalidaError("No se pudo subir la imagen. Inténtalo de nuevo con otro archivo.") from error
+        raise ImagenInvalidaError(f"No se pudo subir la imagen: {error}") from error
     return resultado["secure_url"], resultado["public_id"]
 
 
