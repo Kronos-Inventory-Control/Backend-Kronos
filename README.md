@@ -10,7 +10,7 @@ Python 3.12 o superior y MySQL con una base `kronos_inventory`.
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env      # luego editar DATABASE_URL con su usuario y contraseña
+copy .env.example .env      # luego editar DATABASE_URL y JWT_SECRET_KEY
 ```
 En la contraseña, `#` se escribe `%23` y `@` se escribe `%40`.
 
@@ -32,9 +32,6 @@ Documentación en `/docs`; estado en `/health` y `/health/ready`.
 ```powershell
 pytest
 ```
-<<<<<<< Updated upstream
-Requiere el archivo `.env` creado.
-=======
 Requiere el archivo `.env` creado.
 
 ## Autenticación (JWT)
@@ -83,15 +80,14 @@ alembic upgrade head
 | POST | `/api/v1/auth/reset-password` | `{token, nueva}` → cambia la clave y cierra todas las sesiones |
 | POST | `/api/v1/auth/change-email` | (sin sesión) `{identificacion, password, correo}` → envía código al correo NUEVO. 5 fallos de cédula/contraseña = bloqueo de 15 min |
 | POST | `/api/v1/auth/confirm-email` | (sin sesión) `{identificacion, codigo}` → aplica el cambio y avisa al correo anterior |
-| DELETE | `/api/v1/auth/me` | Cliente autenticado: `{password}` → inhabilita, revoca sesiones y anonimiza sus datos (204) |
 
 Reglas (`app/domain/rules/usuarios.py`, E6-E8): código de 6 dígitos, vence a los 10 min, máximo 5 intentos, 60 s entre reenvíos. Solo se guarda la huella HMAC del código. Contraseña nueva: mínimo 12 caracteres.
 
-## Catálogo e imágenes
+## Endpoints según la plantilla
+La lista completa (con el estado de cada uno) está en `docs/MATRIZ_ENDPOINTS.md`. Cambios principales:
+- Entradas y salidas tienen cada una su endpoint, en movimientos: `POST /movimientos/entradas` y `POST /movimientos/salidas`.
+- Materiales y proveedores no se eliminan: se activan o desactivan con `PATCH /materiales/{id}/activo` y `PATCH /proveedores/{id}/activo`.
+- El inventario del personal está en `/materiales` y las categorías en `/categorias` (archivos `inventario.py` y `categorias.py`).
+- La tienda (catálogo público, compra y «mis pedidos») está en `tienda.py`: `GET /productos`, `POST /pedidos`, `GET /historial/pedidos`.
+- Las listas aceptan `page` y `limit` (opcionales; sin ellos devuelven todo) y el total viene en la cabecera `X-Total-Count`.
 
-`GET /api/v1/productos` es público e incluye `imagen_url` cuando el producto
-tiene una foto. El personal puede enviar `imagen_base64` al crear o actualizar
-un producto; se aceptan JPEG, PNG, WEBP y GIF de máximo 5 MB. La API entrega
-el recurso por `GET /api/v1/productos/{id}/imagen` sin serializar los blobs en
-cada listado.
->>>>>>> Stashed changes

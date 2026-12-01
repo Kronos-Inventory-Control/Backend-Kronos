@@ -1,3 +1,5 @@
+"""Modelos · importa todas las tablas para que SQLAlchemy y Alembic las reconozcan."""
+
 from app.models.alerta import Alerta
 from app.models.categoria import Categoria
 from app.models.codigo_verificacion import CodigoVerificacion

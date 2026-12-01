@@ -9,6 +9,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
+from fastapi.security import HTTPBearer
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select, update
@@ -20,7 +21,7 @@ from app.api.v1.common import ahora, obtener_o_crear_cliente, siguiente_identifi
 from app.core.config import settings
 from app.core.security import MIN_PASSWORD_LENGTH, hash_password, verify_password
 from app.domain.enums.user_role import UserRole
-from app.domain.exceptions import CodigoVerificacionError, EsperaReenvioError
+from app.domain.exceptions import CodigoVerificacionError, CuentaProtegidaError, EsperaReenvioError
 from app.domain.rules.usuarios import (
     CODIGO_VIGENCIA_MINUTOS,
     MENSAJE_CODIGO_INVALIDO,
@@ -73,6 +74,7 @@ class PerfilIn(BaseModel):
 
 
 class CambioPasswordIn(BaseModel):
+    actual: str = Field(min_length=1, max_length=128)  # contraseña actual: confirma que es la misma persona
     nueva: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
 
 
@@ -230,7 +232,54 @@ def eliminar_mi_cuenta(
 def cambiar_password(
     body: CambioPasswordIn, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_user),
 ):
+    """«Mi perfil» → cambiar contraseña (cualquier rol). Pide la contraseña actual; la nueva se guarda cifrada."""
+    claves = (f"cambiar-clave:id:{usuario.identificacion}",)
+    if limitador_credenciales.bloqueado(*claves):
+        raise HTTPException(status_code=429, detail="Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.")
+    if not verify_password(body.actual, usuario.contrasena):
+        limitador_credenciales.registrar_fallo(*claves)
+        # 400 y no 401: un 401 haría que el frontend cierre la sesión.
+        raise HTTPException(status_code=400, detail="La contraseña actual no es correcta.")
+    limitador_credenciales.limpiar(*claves)
+    if body.nueva == body.actual:
+        raise HTTPException(status_code=422, detail="La contraseña nueva debe ser distinta de la actual.")
     usuario.contrasena = hash_password(body.nueva)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class DesactivarCuentaIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+@router.post("/deactivate-account", status_code=status.HTTP_204_NO_CONTENT,
+             summary="Desactivar mi propia cuenta (cualquier rol)")
+def desactivar_cuenta(
+    body: DesactivarCuentaIn, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_user),
+):
+    """
+    La persona desactiva su propia cuenta confirmando su contraseña. No se borra nada: el historial
+    de ventas, movimientos y órdenes se conserva, pero ya no puede iniciar sesión. Un administrador
+    principal puede reactivarla desde PATCH /users/{id}/status.
+    """
+    if usuario.rol_idRol == int(UserRole.SUPER_ADMIN):
+        raise CuentaProtegidaError("La cuenta de administrador principal no se puede desactivar.")
+
+    claves = (f"desactivar:id:{usuario.identificacion}",)
+    if limitador_credenciales.bloqueado(*claves):
+        raise HTTPException(status_code=429, detail="Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.")
+    if not verify_password(body.password, usuario.contrasena):
+        limitador_credenciales.registrar_fallo(*claves)
+        # 400 y no 401: un 401 haría que el frontend cierre la sesión.
+        raise HTTPException(status_code=400, detail="La contraseña no es correcta.")
+    limitador_credenciales.limpiar(*claves)
+
+    usuario.activo = False
+    db.execute(
+        update(SesionUsuario)
+        .where(SesionUsuario.usuario_identificacion == usuario.identificacion, SesionUsuario.activa.is_(True))
+        .values(activa=False, fechaRevocacion=ahora())
+    )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -402,3 +451,61 @@ def restablecer_contrasena(body: ResetIn, db: Session = Depends(get_db)):
     )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ======================================================================
+# Nombres de la plantilla de endpoints (E-004, E-005, E-006, E-008).
+# Son la misma lógica de los flujos de arriba con la ruta, el código de estado
+# y el cuerpo que pide la plantilla. Las rutas anteriores siguen funcionando.
+# ======================================================================
+_bearer = HTTPBearer(auto_error=False)
+
+
+@router.post("/password/recovery", status_code=status.HTTP_202_ACCEPTED, summary="E-004 · Solicitar recuperación de contraseña")
+def recuperacion_de_contrasena(body: OlvidoIn, tareas: BackgroundTasks, db: Session = Depends(get_db)):
+    olvide_contrasena(body, tareas, db)
+    return Response(status_code=status.HTTP_202_ACCEPTED)  # no revela si el correo existe
+
+
+@router.post("/password/verify", summary="E-004b · Verificar el código recibido por correo")
+def verificar_codigo_de_recuperacion(body: VerificarCodigoIn, db: Session = Depends(get_db)):
+    return verificar_codigo_recuperacion(body, db)
+
+
+class NuevaPasswordIn(BaseModel):
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
+    confirmacion: str = Field(max_length=128)
+
+
+@router.post("/password/reset", summary="E-005 · Definir la nueva contraseña (con el token de recuperación)")
+def definir_nueva_contrasena(
+    body: NuevaPasswordIn, credenciales=Depends(_bearer), db: Session = Depends(get_db),
+):
+    """El token de recuperación viaja en la cabecera Authorization: Bearer <token>."""
+    if credenciales is None:
+        raise HTTPException(status_code=401, detail="Falta el token de recuperación.")
+    if body.password != body.confirmacion:
+        raise HTTPException(status_code=400, detail="La contraseña y su confirmación no coinciden.")
+    restablecer_contrasena(ResetIn(token=credenciales.credentials, nueva=body.password), db)
+    return {"mensaje": "Contraseña actualizada. Inicia sesión con la nueva."}
+
+
+@router.patch("/email", summary="E-006 · Modificar el correo (envía un código al correo nuevo)")
+def modificar_correo(body: CambioCorreoIn, request: Request, db: Session = Depends(get_db)):
+    return solicitar_cambio_correo(body, request, db)
+
+
+@router.post("/email/confirmation", summary="E-006b · Confirmar el correo nuevo con el código")
+def confirmar_correo(body: ConfirmarCorreoIn, tareas: BackgroundTasks, db: Session = Depends(get_db)):
+    return confirmar_cambio_correo(body, tareas, db)
+
+
+perfiles_router = APIRouter(prefix="/perfiles", tags=["Cuenta"])
+
+
+@perfiles_router.patch("/me", summary="E-008 · Editar «Mi perfil»")
+def editar_mi_perfil(
+    body: PerfilIn, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_user),
+):
+    return editar_perfil(body, db, usuario)
+

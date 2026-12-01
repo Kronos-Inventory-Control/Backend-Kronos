@@ -1,3 +1,5 @@
+"""Tabla `ventas`: compra de un cliente (cabecera de sus detalles)."""
+
 from datetime import datetime
 from decimal import Decimal
 

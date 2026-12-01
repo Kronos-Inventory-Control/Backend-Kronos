@@ -1,7 +1,9 @@
+"""Tabla `movimientos`: entradas y salidas de inventario."""
+
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.database.base import Base
@@ -9,6 +11,10 @@ from app.infrastructure.database.base import Base
 
 class Movimiento(Base):
     __tablename__ = "movimientos"
+    __table_args__ = (
+        CheckConstraint("cantidad > 0", name="ck_movimientos_cantidad_positiva"),
+        CheckConstraint("precioUnitario >= 0", name="ck_movimientos_precio_no_negativo"),
+    )
 
     idMovimiento: Mapped[int] = mapped_column(
         Integer,

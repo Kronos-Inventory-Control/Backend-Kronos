@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from app.domain.enums.estados import EstadoOrdenCompra
+from app.domain.exceptions import SolicitudInvalidaError
 from app.domain.exceptions import (
     OrdenCompraInvalidaError,
     OrdenYaRecibidaError,
@@ -53,3 +54,10 @@ def genera_entrada(actual: str | EstadoOrdenCompra, nuevo: str | EstadoOrdenComp
     """C4: la entrada de materiales se genera UNA sola vez, al pasar a «recibida»."""
     actual, nuevo = normalizar_estado(actual), normalizar_estado(nuevo)
     return nuevo == EstadoOrdenCompra.RECIBIDA and actual != EstadoOrdenCompra.RECIBIDA
+
+
+def validar_observacion_rechazo(nuevo_estado: str | None, observacion: str | None) -> None:
+    """C7: rechazar una orden o un pedido exige indicar el motivo."""
+    if nuevo_estado == "rechazada" and not (observacion or "").strip():
+        raise SolicitudInvalidaError("Para rechazar debes indicar el motivo en la observación.")
+

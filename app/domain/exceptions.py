@@ -74,3 +74,25 @@ class CodigoVerificacionError(ReglaDeNegocioError):
 
 class EsperaReenvioError(ReglaDeNegocioError):
     """Se pidió otro código antes de que termine la espera mínima de reenvío."""
+
+
+# --- Proveedores, imágenes y cuentas ----------------------------------------
+class ProveedorConHistorialError(ReglaDeNegocioError):
+    """El proveedor tiene órdenes registradas y no puede eliminarse."""
+
+
+class ImagenInvalidaError(ReglaDeNegocioError):
+    """La imagen no es válida, es demasiado pesada o el servicio no está disponible."""
+
+
+class CuentaProtegidaError(ReglaDeNegocioError):
+    """La cuenta no puede desactivarse (p. ej. el administrador principal)."""
+
+
+class MaterialIncompletoError(ReglaDeNegocioError):
+    """Faltan datos obligatorios para dar de alta un material nuevo."""
+
+
+class SolicitudInvalidaError(ReglaDeNegocioError):
+    """La petición no cumple una regla (por ejemplo, rechazar sin indicar el motivo)."""
+

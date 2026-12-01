@@ -1,3 +1,5 @@
+"""Roles de usuario · ids de la tabla `roles` que usa la autenticación."""
+
 import enum
 
 

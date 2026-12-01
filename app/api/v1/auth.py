@@ -8,6 +8,7 @@ import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import bearer_scheme, get_current_user
@@ -53,6 +54,14 @@ def login(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Correo electrónico o contraseña incorrectos.",
+        )
+
+    except SQLAlchemyError:
+        # MySQL apagado o tablas sin migrar: se responde un error claro
+        # en lugar de dejar caer la conexión.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No se pudo conectar con la base de datos. Verifica que MySQL esté encendido y que corriste `alembic upgrade head`.",
         )
 
 

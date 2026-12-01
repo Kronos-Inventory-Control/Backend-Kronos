@@ -1,6 +1,10 @@
+
+"""Tabla `usuarios`: datos de acceso y de contacto de todas las personas del sistema."""
+
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Computed,
     DateTime,
@@ -27,7 +31,7 @@ class Usuario(Base):
     )
 
     identificacion: Mapped[int] = mapped_column(
-        Integer,
+        BigInteger,
         primary_key=True,
         autoincrement=False,
         comment="Llave primaria. Código numérico único para identificar a cada usuario del sistema.",
