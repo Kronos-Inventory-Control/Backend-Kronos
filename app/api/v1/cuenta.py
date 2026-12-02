@@ -5,6 +5,7 @@ y recuperación de contraseña.
 
 import hashlib
 import logging
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -30,6 +31,7 @@ from app.domain.rules.usuarios import (
 )
 from app.infrastructure.database.session import get_db
 from app.models.direccion import Direccion
+from app.models.garantia import Garantia
 from app.models.sesion_usuario import SesionUsuario
 from app.models.usuario import Usuario
 from app.services.email_service import (
@@ -74,6 +76,12 @@ class PerfilIn(BaseModel):
 class CambioPasswordIn(BaseModel):
     actual: str = Field(min_length=1, max_length=128)  # contraseña actual: confirma que es la misma persona
     nueva: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
+
+
+class EliminarCuentaIn(BaseModel):
+    """Confirmación explícita para eliminar la cuenta propia."""
+
+    password: str = Field(min_length=1, max_length=128)
 
 
 class CambioCorreoIn(BaseModel):
@@ -160,6 +168,64 @@ def editar_perfil(
             direccion.barrio = (datos["barrio"] or "").strip()
     db.commit()
     return {"mensaje": "Perfil actualizado."}
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT, summary="Eliminar mi cuenta de cliente")
+def eliminar_mi_cuenta(
+    body: EliminarCuentaIn,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_current_user),
+):
+    """Inhabilita y anonimiza la cuenta del cliente autenticado.
+
+    Las compras y garantías forman parte del historial contable y tienen
+    llaves foráneas hacia el cliente; borrarlas en cascada dejaría el
+    inventario inconsistente. Por eso la eliminación de cuenta revoca todas
+    las sesiones, impide futuros accesos y elimina los datos identificables,
+    mientras conserva únicamente los registros transaccionales necesarios.
+    """
+    if usuario.rol_idRol != int(UserRole.CLIENTE):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo las cuentas de cliente se pueden eliminar desde este portal.",
+        )
+    if not verify_password(body.password, usuario.contrasena):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La contraseña no es correcta.")
+
+    # Conserva el registro para no romper pedidos/garantías históricos, pero
+    # hace imposible iniciar sesión o recuperar la cuenta con el correo previo.
+    usuario.activo = False
+    usuario.nombre = "Cuenta"
+    usuario.apellidos = "eliminada"
+    usuario.telefono = ""
+    usuario.correoElectronico = (
+        f"eliminada-{usuario.identificacion}-{secrets.token_hex(6)}@cuenta.invalid"
+    )
+
+    direccion = db.get(Direccion, usuario.direccion_idDireccion)
+    if direccion is not None:
+        direccion.barrio = ""
+        direccion.localidad = ""
+        direccion.direccionCompleta = "Datos eliminados"
+
+    db.execute(
+        update(SesionUsuario)
+        .where(
+            SesionUsuario.usuario_identificacion == usuario.identificacion,
+            SesionUsuario.activa.is_(True),
+        )
+        .values(activa=False, fechaRevocacion=ahora())
+    )
+    # Las garantías no tienen una FK al usuario porque también pueden
+    # referirse a compras antiguas; se conserva el caso para seguimiento
+    # técnico, sin retener la identidad ni el correo de la persona.
+    db.execute(
+        update(Garantia)
+        .where(Garantia.clienteId == usuario.identificacion)
+        .values(clienteId=None, clienteNombre="Cuenta eliminada", correo=None)
+    )
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT, summary="Cambiar contraseña")
