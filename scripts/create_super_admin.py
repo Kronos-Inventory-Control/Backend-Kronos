@@ -7,7 +7,7 @@ No existe un endpoint público para crear este usuario.
 Uso:
     python -m scripts.create_super_admin
 """
-#Prueba de commit ---
+
 from getpass import getpass
 
 from sqlalchemy import select
